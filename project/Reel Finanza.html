@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reel Finanza · 9:16</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700;800;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root { --line:#1c2128; --ink:#f4f7f6; --muted:#79828d; --panel:#0e1115; --up:#00E58A; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  body { font-family: 'Archivo', sans-serif; display: flex; flex-direction: column; }
+
+  /* ---- top toolbar (outside the reel) ---- */
+  .toolbar {
+    flex: 0 0 auto; height: 58px; display: flex; align-items: center; gap: 14px;
+    padding: 0 16px; background: #0b0e12; border-bottom: 1px solid var(--line); z-index: 30;
+  }
+  .brand {
+    font-family: 'Space Mono', monospace; font-weight: 700; font-size: 14px; color: var(--ink);
+    letter-spacing: .14em; display: flex; align-items: center; gap: 9px;
+  }
+  .brand .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--up); box-shadow: 0 0 12px var(--up); }
+  .toolbar .spacer { flex: 1; }
+  .tbtn {
+    font-family: 'Space Mono', monospace; font-weight: 700; font-size: 13px; color: var(--ink);
+    background: #161b21; border: 1px solid var(--line); padding: 10px 16px; border-radius: 10px;
+    cursor: pointer; letter-spacing: .04em; transition: background .15s, border-color .15s;
+  }
+  .tbtn:hover { background: #1d242c; border-color: #2b333c; }
+  a.tbtn { text-decoration: none; display: inline-flex; align-items: center; }
+  .tbtn:disabled { opacity: .7; cursor: default; }
+  #btn-export { background: var(--up); border-color: var(--up); color: #04130c; }
+  #btn-export:hover { filter: brightness(1.07); }
+
+  /* ---- stage / canvas ---- */
+  .stage {
+    flex: 1 1 auto; position: relative; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(120% 60% at 50% -10%, rgba(0,229,138,.05), transparent 60%), #000;
+    overflow: hidden;
+  }
+  .stage.drag::after {
+    content: "Rilascia il logo"; position: absolute; inset: 14px; border: 2px dashed var(--up);
+    border-radius: 18px; color: var(--up); font-family: 'Space Mono', monospace; font-size: 16px;
+    display: flex; align-items: center; justify-content: center; pointer-events: none;
+    background: rgba(0,229,138,.05);
+  }
+  #cv { display: block; box-shadow: 0 0 80px rgba(0,0,0,.6); }
+
+  #toast {
+    position: absolute; bottom: 22px; left: 50%; transform: translate(-50%, 14px);
+    background: #11161b; border: 1px solid var(--line); color: var(--ink);
+    font-family: 'Space Mono', monospace; font-size: 13px; padding: 11px 18px; border-radius: 12px;
+    opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; z-index: 40;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* ---- data panel ---- */
+  .panel {
+    position: fixed; top: 58px; right: 0; height: calc(100% - 58px); width: 390px; z-index: 50;
+    background: var(--panel); border-left: 1px solid var(--line);
+    transform: translateX(100%); transition: transform .28s cubic-bezier(.3,.8,.3,1);
+    display: flex; flex-direction: column; color: var(--ink); font-family: 'Space Mono', monospace;
+  }
+  .panel.open { transform: none; box-shadow: -20px 0 60px rgba(0,0,0,.5); }
+  .panel-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--line); }
+  .panel-head h2 { font-size: 13px; margin: 0; letter-spacing: .16em; }
+  #panel-close { background: none; border: none; color: var(--muted); font-size: 22px; cursor: pointer; }
+  .panel-body { padding: 16px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 13px; }
+  .fld { display: flex; flex-direction: column; gap: 6px; }
+  .fld label { font-size: 11px; color: var(--muted); letter-spacing: .1em; text-transform: uppercase; }
+  .fld input, .fld textarea {
+    font-family: 'Space Mono', monospace; font-size: 13px; color: var(--ink);
+    background: #080a0d; border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; resize: vertical;
+  }
+  .fld input:focus, .fld textarea:focus { outline: none; border-color: var(--up); }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  .hint { font-size: 10px; color: #4a525b; line-height: 1.45; }
+  .seg { display: flex; gap: 8px; }
+  .seg button {
+    flex: 1; font-family: 'Space Mono', monospace; font-size: 12px; font-weight: 700; color: var(--muted);
+    background: #080a0d; border: 1px solid var(--line); border-radius: 8px; padding: 9px; cursor: pointer; letter-spacing: .04em;
+  }
+  .seg button.on { color: #04130c; background: var(--up); border-color: var(--up); }
+  #manual-wrap { display: none; flex-direction: column; gap: 6px; }
+  #btn-logo {
+    font-family: 'Space Mono', monospace; font-size: 12px; font-weight: 700; color: var(--ink);
+    background: #161b21; border: 1px dashed var(--line); border-radius: 8px; padding: 11px; cursor: pointer; letter-spacing: .04em;
+  }
+  #f-apply {
+    margin-top: 4px; font-family: 'Space Mono', monospace; font-weight: 700; font-size: 14px;
+    background: var(--up); color: #04130c; border: none; border-radius: 10px; padding: 13px; cursor: pointer; letter-spacing: .06em;
+  }
+  #f-apply:hover { filter: brightness(1.06); }
+  .tip { font-size: 11px; color: var(--muted); border-top: 1px dashed var(--line); padding-top: 12px; line-height: 1.55; }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="brand"><span class="dot"></span> REEL FINANZA · TOP PERFORMER</div>
+  <div class="spacer"></div>
+  <a class="tbtn" id="btn-switch" href="Reel Dato.html">DATO DEL GIORNO →</a>
+  <button class="tbtn" id="btn-replay">↻ REPLAY</button>
+  <button class="tbtn" id="btn-data">⚙ DATI</button>
+  <button class="tbtn" id="btn-export">⬇ ESPORTA VIDEO</button>
+</div>
+
+<div class="stage" id="stage">
+  <canvas id="cv"></canvas>
+  <div id="toast"></div>
+</div>
+
+<div class="panel" id="panel">
+  <div class="panel-head">
+    <h2>DATI DEL GIORNO</h2>
+    <button id="panel-close">×</button>
+  </div>
+  <div class="panel-body">
+    <div class="fld"><label>Handle</label><input id="f-handle" type="text"></div>
+    <div class="row2">
+      <div class="fld"><label>Ticker</label><input id="f-ticker" type="text"></div>
+      <div class="fld"><label>Data chiusura (vuoto = auto)</label><input id="f-date" type="text" placeholder="6 GIU 2026"></div>
+    </div>
+    <div class="fld"><label>Nome azienda</label><input id="f-company" type="text"></div>
+    <div class="row3">
+      <div class="fld"><label>Var. %</label><input id="f-change" type="number" step="0.01"></div>
+      <div class="fld"><label>Valuta</label><input id="f-currency" type="text"></div>
+      <div class="fld"><label>Durata (s)</label><input id="f-duration" type="number" min="7" max="20" step="1"></div>
+    </div>
+    <div class="fld"><label>Prezzo</label><input id="f-price" type="text"></div>
+    <div class="fld">
+      <label>Grafico</label>
+      <div class="seg">
+        <button id="cm-auto" class="on">AUTO (dal %)</button>
+        <button id="cm-manual">MANUALE</button>
+      </div>
+      <span class="hint">Auto = nessun dato da inserire, la linea si genera dalla variazione %. Manuale = incolli tu i prezzi.</span>
+    </div>
+    <div class="fld" id="manual-wrap">
+      <label>Serie prezzi</label>
+      <textarea id="f-prices" rows="3" placeholder="128.4, 129.1, 130.0, ..."></textarea>
+      <span class="hint">Prezzi separati da virgola/spazio. Min. 2 valori.</span>
+    </div>
+    <div class="fld"><label>Descrizione</label><textarea id="f-desc" rows="4"></textarea></div>
+    <div class="fld">
+      <label>Logo azienda</label>
+      <button id="btn-logo">⬆ CARICA LOGO  ·  o trascinalo sul reel</button>
+      <input id="logo-input" type="file" accept="image/*" hidden>
+    </div>
+    <button id="f-apply">APPLICA & RIPRODUCI</button>
+    <div class="tip"><b>Export:</b> premi ESPORTA VIDEO → si registra automaticamente la clip e parte il download. Verde = rialzo, rosso = ribasso (dal segno della %). Se manca il logo, mostra le iniziali del ticker.</div>
+  </div>
+</div>
+
+<div id="tweaks-root"></div>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<script type="text/babel" src="tweaks-panel.jsx"></script>
+<script type="text/babel" src="reel-tweaks.jsx"></script>
+<script src="reel-canvas.js"></script>
+</body>
+</html>

@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reel Finanza · 9:16</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700;800;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --up: #00E58A;
+    --down: #FF4D52;
+    --bg: #050608;
+    --panel: #0e1115;
+    --line: #1c2128;
+    --ink: #f4f7f6;
+    --muted: #79828d;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  body { font-family: 'Archivo', sans-serif; }
+
+  /* ---------------- stage / letterbox ---------------- */
+  .stage {
+    position: fixed; inset: 0;
+    background:
+      radial-gradient(120% 60% at 50% -10%, rgba(0,229,138,.05), transparent 60%),
+      #000;
+    overflow: hidden;
+  }
+  html[data-dir="down"] .stage {
+    background: radial-gradient(120% 60% at 50% -10%, rgba(255,77,82,.06), transparent 60%), #000;
+  }
+
+  #reel {
+    position: absolute; left: 50%; top: 50%;
+    width: 1080px; height: 1920px;
+    transform: translate(-50%,-50%) scale(1);
+    transform-origin: center center;
+    background: var(--bg);
+    color: var(--ink);
+    overflow: hidden;
+    --c: var(--up);
+  }
+  html[data-dir="down"] #reel { --c: var(--down); }
+
+  /* faint grid + top glow inside reel */
+  #reel::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background:
+      linear-gradient(var(--line) 1px, transparent 1px) 0 0/100% 120px,
+      linear-gradient(90deg, var(--line) 1px, transparent 1px) 0 0/120px 100%;
+    opacity: .14;
+    mask-image: linear-gradient(180deg, #000, transparent 78%);
+  }
+  #reel::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(80% 36% at 50% 30%, color-mix(in oklab, var(--c) 16%, transparent), transparent 70%);
+    opacity: .9;
+  }
+
+  .pad {
+    position: absolute; inset: 0;
+    padding: 96px 84px 88px;
+    display: flex; flex-direction: column;
+    z-index: 2;
+  }
+
+  /* ---------------- top bar ---------------- */
+  .topbar { display: flex; align-items: center; justify-content: space-between; }
+  .handle {
+    font-family: 'Space Mono', monospace; font-weight: 700;
+    font-size: 30px; letter-spacing: .02em; color: var(--ink);
+    background: #11161b; border: 1px solid var(--line);
+    padding: 12px 22px; border-radius: 999px;
+  }
+  .date {
+    font-family: 'Space Mono', monospace; font-size: 26px;
+    color: var(--muted); letter-spacing: .14em;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .date::before {
+    content: ""; width: 12px; height: 12px; border-radius: 50%;
+    background: var(--c); box-shadow: 0 0 14px var(--c);
+    animation: blink 1.6s steps(1) infinite;
+  }
+  @keyframes blink { 50% { opacity: .25; } }
+
+  /* ---------------- header (ticker) ---------------- */
+  .head { margin-top: 86px; }
+  .ticker {
+    font-weight: 900; font-size: 200px; line-height: .86;
+    letter-spacing: -.045em; margin: 0;
+    text-transform: uppercase;
+    background: linear-gradient(180deg, #ffffff, #cfd6dd);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .company-sub {
+    font-family: 'Space Mono', monospace; font-weight: 700;
+    font-size: 32px; letter-spacing: .34em; color: var(--muted);
+    text-transform: uppercase; margin-top: 18px; padding-left: 4px;
+  }
+
+  /* ---------------- hero number ---------------- */
+  .hero {
+    position: relative; margin-top: 70px;
+    display: flex; align-items: center; gap: 30px;
+  }
+  .tri {
+    font-size: 96px; line-height: 1; color: var(--c);
+    filter: drop-shadow(0 0 26px color-mix(in oklab, var(--c) 70%, transparent));
+    transform: translateY(-6px);
+  }
+  .tri.down { transform: translateY(6px) rotate(180deg); }
+  .number {
+    font-weight: 900; font-size: 224px; line-height: .9;
+    letter-spacing: -.04em; color: var(--c);
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 0 60px color-mix(in oklab, var(--c) 45%, transparent);
+  }
+  #reel.playing .number { animation: glow 2.6s ease-in-out 3.4s infinite; }
+  @keyframes glow {
+    50% { text-shadow: 0 0 90px color-mix(in oklab, var(--c) 75%, transparent); }
+  }
+  .through {
+    position: absolute; left: -10px; right: -10px; top: 50%;
+    transform: translateY(-46%);
+    width: calc(100% + 20px); height: 300px; overflow: visible;
+    pointer-events: none; z-index: 3;
+  }
+  .through path { fill: none; stroke: #ffffff; stroke-width: 7;
+    stroke-linecap: round; stroke-linejoin: round;
+    filter: drop-shadow(0 0 10px rgba(255,255,255,.5)); }
+
+  /* ---------------- price ---------------- */
+  .pricerow { margin-top: 40px; display: flex; align-items: center; gap: 22px; }
+  .price-pill {
+    font-family: 'Space Mono', monospace; font-weight: 700; font-size: 46px;
+    color: var(--ink); background: #11161b; border: 1px solid var(--line);
+    padding: 16px 30px; border-radius: 18px; letter-spacing: .01em;
+  }
+  .price-pill .cur { color: var(--muted); margin-right: 6px; }
+  .price-cap {
+    font-family: 'Space Mono', monospace; font-size: 26px;
+    color: var(--muted); letter-spacing: .12em; text-transform: uppercase;
+  }
+
+  /* ---------------- sparkline ---------------- */
+  .sparkbox {
+    margin-top: 64px; height: 300px; width: 100%;
+    position: relative;
+  }
+  #sparkPulse.pulsing { animation: ring 1.8s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes ring { 0% { r: 11; opacity: .9; } 100% { r: 46; opacity: 0; } }
+
+  /* ---------------- company box ---------------- */
+  .cardwrap { margin-top: auto; }
+  .label {
+    font-family: 'Space Mono', monospace; font-size: 24px; color: var(--muted);
+    letter-spacing: .22em; text-transform: uppercase; margin-bottom: 20px;
+    display: flex; align-items: center; gap: 16px;
+  }
+  .label::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .card {
+    display: flex; gap: 36px; align-items: flex-start;
+    background: linear-gradient(180deg, #0f1318, #0b0e12);
+    border: 1px solid var(--line); border-radius: 28px;
+    padding: 40px 44px;
+  }
+  #r-logoslot {
+    width: 132px; height: 132px; flex: 0 0 auto;
+    border: 1px solid var(--line); border-radius: 50%;
+    background: #11161b;
+  }
+  .card-text { flex: 1; min-width: 0; }
+  .card-name { font-weight: 800; font-size: 50px; letter-spacing: -.02em; line-height: 1.04; }
+  .card-desc {
+    margin-top: 14px; font-size: 31px; line-height: 1.42; color: #c2c9d0;
+    font-weight: 400; text-wrap: pretty;
+  }
+
+  /* ---------------- reveal animations ---------------- */
+  .anim { opacity: 0; transform: translateY(40px); }
+  #reel.playing .anim {
+    opacity: 1; transform: none;
+    transition: opacity .75s ease, transform .85s cubic-bezier(.2,.75,.2,1);
+  }
+  #reel.playing .pop { transition: opacity .7s ease, transform .9s cubic-bezier(.16,1,.3,1); }
+  .pop { transform: translateY(20px) scale(.92); transform-origin: left center; }
+  #reel.playing .pop { transform: none; }
+
+  #reel.playing .d-top   { transition-delay: .15s; }
+  #reel.playing .d-tick  { transition-delay: .30s; }
+  #reel.playing .d-comp  { transition-delay: .52s; }
+  #reel.playing .d-num   { transition-delay: .80s; }
+  #reel.playing .d-spark { transition-delay: 1.0s; }
+  #reel.playing .d-price { transition-delay: 2.55s; }
+  #reel.playing .d-card  { transition-delay: 3.0s; }
+  @media (prefers-reduced-motion: reduce) {
+    .anim, .pop { opacity: 1 !important; transform: none !important; }
+  }
+
+  /* ---------------- controls (outside reel) ---------------- */
+  .controls {
+    position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
+    display: flex; gap: 10px; z-index: 50;
+    background: rgba(14,17,21,.86); backdrop-filter: blur(8px);
+    border: 1px solid var(--line); border-radius: 16px; padding: 9px;
+  }
+  .controls button {
+    font-family: 'Space Mono', monospace; font-weight: 700; font-size: 14px;
+    color: var(--ink); background: #161b21; border: 1px solid var(--line);
+    padding: 11px 18px; border-radius: 10px; cursor: pointer;
+    letter-spacing: .04em; transition: background .15s, border-color .15s;
+  }
+  .controls button:hover { background: #1d242c; border-color: #2b333c; }
+  .controls #btn-rec { background: var(--down); border-color: var(--down); color: #fff; }
+  .controls #btn-rec:hover { filter: brightness(1.08); }
+
+  /* record mode hides chrome */
+  body.recording .controls,
+  body.recording .panel,
+  body.recording .stage-hint { display: none; }
+  #rec-exit {
+    position: fixed; top: 16px; right: 18px; z-index: 60; display: none;
+    font-family: 'Space Mono', monospace; font-size: 12px; color: var(--muted);
+    background: rgba(14,17,21,.8); border: 1px solid var(--line);
+    padding: 8px 14px; border-radius: 10px; cursor: pointer; letter-spacing: .08em;
+  }
+  body.recording #rec-exit { display: block; }
+
+  .stage-hint {
+    position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%);
+    font-family: 'Space Mono', monospace; font-size: 12px; color: #4a525b;
+    letter-spacing: .1em; z-index: 40; text-align: center; pointer-events: none;
+  }
+
+  /* ---------------- data panel ---------------- */
+  .panel {
+    position: fixed; top: 0; right: 0; height: 100%; width: 380px; z-index: 70;
+    background: var(--panel); border-left: 1px solid var(--line);
+    transform: translateX(100%); transition: transform .28s cubic-bezier(.3,.8,.3,1);
+    display: flex; flex-direction: column; color: var(--ink);
+    font-family: 'Space Mono', monospace;
+  }
+  .panel.open { transform: none; box-shadow: -20px 0 60px rgba(0,0,0,.5); }
+  .panel-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 18px 20px; border-bottom: 1px solid var(--line);
+  }
+  .panel-head h2 { font-size: 14px; margin: 0; letter-spacing: .14em; text-transform: uppercase; }
+  #panel-close { background: none; border: none; color: var(--muted); font-size: 22px; cursor: pointer; }
+  .panel-body { padding: 18px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+  .fld { display: flex; flex-direction: column; gap: 6px; }
+  .fld label { font-size: 11px; color: var(--muted); letter-spacing: .12em; text-transform: uppercase; }
+  .fld input, .fld textarea {
+    font-family: 'Space Mono', monospace; font-size: 13px; color: var(--ink);
+    background: #080a0d; border: 1px solid var(--line); border-radius: 8px;
+    padding: 9px 11px; resize: vertical;
+  }
+  .fld input:focus, .fld textarea:focus { outline: none; border-color: var(--c); }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .hint { font-size: 10px; color: #4a525b; line-height: 1.4; }
+  #f-apply {
+    margin-top: 6px; font-family: 'Space Mono', monospace; font-weight: 700; font-size: 14px;
+    background: var(--up); color: #04130c; border: none; border-radius: 10px;
+    padding: 13px; cursor: pointer; letter-spacing: .06em;
+  }
+  #f-apply:hover { filter: brightness(1.06); }
+  .panel .tip { font-size: 11px; color: var(--muted); border-top: 1px dashed var(--line); padding-top: 12px; line-height: 1.5; }
+</style>
+</head>
+<body>
+
+<div class="stage">
+  <div id="reel">
+    <div class="pad">
+      <div class="topbar anim d-top">
+        <span class="handle" id="r-handle">@reelfinanza</span>
+        <span class="date" id="r-date">—</span>
+      </div>
+
+      <div class="head">
+        <h1 class="ticker anim pop d-tick" id="r-ticker">NVDA</h1>
+        <div class="company-sub anim d-comp" id="r-company">NVIDIA CORPORATION</div>
+      </div>
+
+      <div class="hero anim pop d-num">
+        <span class="tri" id="r-arrow">▲</span>
+        <span class="number" id="r-number">+0.00%</span>
+        <svg class="through" viewBox="0 0 1080 300" preserveAspectRatio="none">
+          <path id="throughLine" d="M30 232 L 300 206 L 540 150 L 780 128 L 980 64"></path>
+          <path id="throughArrow" d="M922 60 L 992 52 L 968 118"></path>
+        </svg>
+      </div>
+
+      <div class="pricerow anim d-price">
+        <span class="price-pill" id="r-pricePill"><span class="cur">$</span>141.22</span>
+        <span class="price-cap">prezzo · chiusura</span>
+      </div>
+
+      <div class="sparkbox anim d-spark" id="r-spark"></div>
+
+      <div class="cardwrap anim d-card">
+        <div class="label">Chi sono · perché sale</div>
+        <div class="card">
+          <image-slot id="r-logoslot" shape="circle" placeholder="logo"></image-slot>
+          <div class="card-text">
+            <div class="card-name" id="r-company2">NVIDIA Corporation</div>
+            <div class="card-desc" id="r-desc"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="stage-hint">premi REC per nascondere i comandi e registrare · ESC per uscire</div>
+
+<div class="controls">
+  <button id="btn-replay">↻ REPLAY</button>
+  <button id="btn-data">⚙ DATI</button>
+  <button id="btn-rec">● REC</button>
+</div>
+<button id="rec-exit">ESC · esci</button>
+
+<div class="panel" id="panel">
+  <div class="panel-head">
+    <h2>Dati del giorno</h2>
+    <button id="panel-close">×</button>
+  </div>
+  <div class="panel-body">
+    <div class="fld"><label>Handle</label><input id="f-handle" type="text"></div>
+    <div class="row2">
+      <div class="fld"><label>Ticker</label><input id="f-ticker" type="text"></div>
+      <div class="fld"><label>Data (vuoto = oggi)</label><input id="f-date" type="text" placeholder="9 GIU 2026"></div>
+    </div>
+    <div class="fld"><label>Nome azienda</label><input id="f-company" type="text"></div>
+    <div class="row2">
+      <div class="fld"><label>Variazione %</label><input id="f-change" type="number" step="0.01"></div>
+      <div class="fld"><label>Valuta</label><input id="f-currency" type="text"></div>
+    </div>
+    <div class="fld"><label>Prezzo</label><input id="f-price" type="text"></div>
+    <div class="fld">
+      <label>Serie prezzi (sparkline)</label>
+      <textarea id="f-prices" rows="3"></textarea>
+      <span class="hint">Incolla i prezzi separati da virgola (es. da Yahoo Finance). Min. 2 valori. L'ultimo = chiusura.</span>
+    </div>
+    <div class="fld"><label>Descrizione</label><textarea id="f-desc" rows="4"></textarea></div>
+    <button id="f-apply">APPLICA & RIPRODUCI</button>
+    <div class="tip">Il <b>logo</b> si trascina direttamente sul cerchio nel reel — resta salvato. Verde = rialzo, rosso = ribasso (automatico dal segno della %).</div>
+  </div>
+</div>
+
+<script src="image-slot.js"></script>
+<script src="reel.js"></script>
+</body>
+</html>

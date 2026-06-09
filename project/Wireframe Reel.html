@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wireframe · Reel Finanza 9:16</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Archivo:wght@400;600;800;900&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; background: #e9e7e1; }
+  * { box-sizing: border-box; }
+
+  /* ---- wireframe primitives ---- */
+  .wf {
+    --ink: #2b2926;
+    --ink-soft: #6b675f;
+    --line: #b8b3a8;
+    --paper: #fbfaf6;
+    --green: #1f9e63;
+    --accent: #d9534a;
+    font-family: 'Archivo', sans-serif;
+    color: var(--ink);
+    width: 100%;
+    height: 100%;
+    background: var(--paper);
+    position: relative;
+    overflow: hidden;
+    border-radius: 18px;
+  }
+  .frame-pad { position: absolute; inset: 0; padding: 18px 16px; display: flex; flex-direction: column; }
+
+  /* box that reads as a placeholder region */
+  .box {
+    border: 1.8px solid var(--line);
+    border-radius: 8px;
+    background: repeating-linear-gradient(45deg, transparent, transparent 7px, rgba(184,179,168,.16) 7px, rgba(184,179,168,.16) 8px);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--ink-soft);
+    text-align: center;
+  }
+  .box.solid { background: #f0eee8; }
+  .lbl { font-family:'Caveat'; font-size: 15px; line-height: 1.05; color: var(--ink-soft); font-weight:600; }
+  .pill { border:1.8px solid var(--line); border-radius:999px; padding:3px 9px; font-size:10px; font-weight:700; letter-spacing:.04em; color:var(--ink-soft); text-transform:uppercase; }
+  .dash { border-style: dashed; }
+
+  /* placeholder text bars */
+  .tline { height: 7px; border-radius: 4px; background: #d7d3c9; }
+
+  /* sketch annotation callouts */
+  .note {
+    position: absolute;
+    font-family: 'Caveat', cursive;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--accent);
+    line-height: 1.05;
+    max-width: 150px;
+    z-index: 5;
+    pointer-events: none;
+  }
+  .note.green { color: var(--green); }
+  .note svg { position: absolute; overflow: visible; }
+
+  .big-num { font-family:'Archivo'; font-weight:900; color: var(--green); letter-spacing:-.02em; }
+  .ticker { font-family:'Archivo'; font-weight:900; letter-spacing:-.01em; text-transform:uppercase; }
+  .mono { font-family: 'Caveat'; }
+
+  .legend { font-family:'Caveat'; font-size: 17px; color:#555049; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<script type="text/babel" src="design-canvas.jsx"></script>
+
+<script type="text/babel" data-presets="react">
+const { useState } = React;
+
+/* ---------- shared wireframe bits ---------- */
+
+// candlestick sketch
+function Candles({ h = 70, accent = "#1f9e63", style }) {
+  const data = [
+    [22,40,30,36],[30,52,36,28],[28,44,40,46],[40,62,46,38],
+    [38,58,48,56],[48,70,56,50],[50,78,62,72],[64,90,72,60],
+  ];
+  const up = "#1f9e63", down = "#d9534a";
+  return (
+    <svg viewBox="0 0 200 100" preserveAspectRatio="none" style={{ width:"100%", height:h, display:"block", ...style }}>
+      {data.map((d,i)=>{
+        const x = 14 + i*24;
+        const [lo,hi,o,c] = d;
+        const isUp = c<=o; // lower y = higher
+        const col = isUp?up:down;
+        const top = Math.min(o,c), bot = Math.max(o,c);
+        return (<g key={i}>
+          <line x1={x} x2={x} y1={100-hi} y2={100-lo} stroke={col} strokeWidth="1.5"/>
+          <rect x={x-7} width="14" y={100-bot} height={Math.max(3,bot-top)} fill={col} opacity=".85" rx="1"/>
+        </g>);
+      })}
+      <polyline points="14,64 38,58 62,60 86,52 110,46 134,40 158,30 182,18" fill="none" stroke="#2b2926" strokeWidth="1.4" strokeDasharray="3 3" opacity=".55"/>
+    </svg>
+  );
+}
+
+// rough up-line through, MARGIN style
+function ThroughLine({ style }) {
+  return (
+    <svg viewBox="0 0 300 60" preserveAspectRatio="none" style={{ position:"absolute", width:"100%", height:"100%", left:0, top:0, ...style }}>
+      <polyline points="0,46 60,40 110,48 160,30 210,34 260,14 300,20" fill="none" stroke="#1f9e63" strokeWidth="2.4"/>
+      <path d="M291,16 l11,3 l-7,8" fill="none" stroke="#1f9e63" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/>
+    </svg>
+  );
+}
+
+function Logo({ s = 30 }) {
+  return (
+    <div className="box solid" style={{ width:s, height:s, borderRadius:"50%", flex:"0 0 auto", fontSize:9 }}>
+      <span className="lbl" style={{fontSize:11}}>logo</span>
+    </div>
+  );
+}
+
+function TextLines({ n = 3, last = "60%" }) {
+  return (
+    <div style={{ display:"flex", flexDirection:"column", gap:6, width:"100%" }}>
+      {Array.from({length:n}).map((_,i)=>(
+        <div key={i} className="tline" style={{ width: i===n-1 ? last : "100%" }} />
+      ))}
+    </div>
+  );
+}
+
+/* ---------- Layout 1 · Stack classico ---------- */
+function L1() {
+  return (
+    <div className="wf">
+      <div className="frame-pad" style={{ gap:14 }}>
+        <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between" }}>
+          <div style={{ display:"flex", gap:8, alignItems:"center" }}>
+            <Logo s={26}/><span className="pill">@handle</span>
+          </div>
+          <span className="pill">9 GIU</span>
+        </div>
+
+        <div style={{ textAlign:"center", marginTop:6 }}>
+          <div className="ticker" style={{ fontSize:46, lineHeight:.9 }}>NVDA</div>
+          <div className="legend" style={{ marginTop:2 }}>ticker grande</div>
+        </div>
+
+        <div style={{ textAlign:"center", position:"relative" }}>
+          <div className="big-num" style={{ fontSize:62, lineHeight:.95 }}>+4.54%</div>
+          <div style={{ display:"flex", justifyContent:"center", gap:8, marginTop:4 }}>
+            <span className="pill" style={{borderColor:"#1f9e63", color:"#1f9e63"}}>$ prezzo</span>
+          </div>
+        </div>
+
+        <div className="box" style={{ flex:1, flexDirection:"column", gap:4, minHeight:120 }}>
+          <Candles h={86} style={{padding:"0 6px"}}/>
+          <span className="legend">grafico a candele</span>
+        </div>
+
+        <div className="box solid" style={{ padding:12, gap:10, justifyContent:"flex-start" }}>
+          <Logo s={38}/>
+          <div style={{ flex:1, textAlign:"left", display:"flex", flexDirection:"column", gap:7 }}>
+            <div className="tline" style={{ width:"55%", height:10, background:"#cbc6bb" }}/>
+            <TextLines n={3} last="70%"/>
+          </div>
+        </div>
+      </div>
+
+      {/* notes */}
+      <div className="note green" style={{ top:178, right:6, textAlign:"right" }}>
+        conta 0 → +4.54%<br/>veloce, 1.5s
+        <svg width="60" height="34" style={{ right:118, top:6 }}><path d="M58,4 C30,2 8,14 4,30" fill="none" stroke="#1f9e63" strokeWidth="1.5"/><path d="M2,22 l2,9 l8,-5" fill="none" stroke="#1f9e63" strokeWidth="1.5"/></svg>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Layout 2 · Grafico full-bleed ---------- */
+function L2() {
+  return (
+    <div className="wf" style={{ background:"#f4f2ec" }}>
+      {/* faded full chart bg */}
+      <div style={{ position:"absolute", inset:0, opacity:.35 }}>
+        <Candles h="100%"/>
+      </div>
+      <div style={{ position:"absolute", inset:0, background:"linear-gradient(180deg, rgba(251,250,246,.85) 0%, rgba(251,250,246,.2) 40%, rgba(251,250,246,.85) 100%)" }}/>
+
+      <div className="frame-pad" style={{ justifyContent:"space-between" }}>
+        <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between" }}>
+          <div style={{ display:"flex", gap:8, alignItems:"center" }}>
+            <Logo s={34}/>
+            <div className="ticker" style={{ fontSize:30 }}>NVDA</div>
+          </div>
+          <span className="pill">$ prezzo</span>
+        </div>
+
+        <div style={{ textAlign:"center", position:"relative" }}>
+          <div className="legend" style={{ marginBottom:2 }}>grafico riempie lo sfondo</div>
+          <div className="big-num" style={{ fontSize:74, lineHeight:.9, textShadow:"0 2px 0 rgba(0,0,0,.05)" }}>+4.54%</div>
+        </div>
+
+        <div className="box solid dash" style={{ padding:12, gap:10, justifyContent:"flex-start", background:"rgba(240,238,232,.95)" }}>
+          <Logo s={36}/>
+          <div style={{ flex:1, textAlign:"left", display:"flex", flexDirection:"column", gap:7 }}>
+            <div className="tline" style={{ width:"50%", height:10, background:"#cbc6bb" }}/>
+            <TextLines n={2} last="80%"/>
+          </div>
+        </div>
+      </div>
+
+      <div className="note" style={{ top:250, left:8 }}>
+        candele si<br/>disegnano L→R
+      </div>
+      <div className="note" style={{ bottom:118, right:8, textAlign:"right" }}>
+        box semi-<br/>trasparente
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Layout 3 · Terminal / Bloomberg grid ---------- */
+function L3() {
+  return (
+    <div className="wf">
+      <div className="frame-pad" style={{ gap:10, padding:"14px 12px" }}>
+        {/* header bar */}
+        <div className="box solid" style={{ justifyContent:"space-between", padding:"8px 10px", gap:8 }}>
+          <span className="ticker" style={{ fontSize:22 }}>NVDA</span>
+          <span className="lbl" style={{fontSize:13}}>$ prezzo · 9 GIU</span>
+        </div>
+
+        {/* main grid */}
+        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10, flex:1 }}>
+          <div className="box" style={{ flexDirection:"column", padding:8 }}>
+            <Candles h="100%" style={{flex:1}}/>
+            <span className="legend" style={{fontSize:14}}>candele</span>
+          </div>
+          <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
+            <div className="box solid" style={{ flexDirection:"column", flex:1.4, gap:2 }}>
+              <div className="big-num" style={{ fontSize:40, lineHeight:.95 }}>+4.54%</div>
+              <span className="legend" style={{fontSize:13}}>numero sale</span>
+            </div>
+            <div className="box" style={{ flex:1, flexDirection:"column", gap:6, padding:8 }}>
+              <div className="tline" style={{width:"80%"}}/>
+              <div className="tline" style={{width:"60%"}}/>
+              <div className="tline" style={{width:"70%"}}/>
+              <span className="legend" style={{fontSize:13}}>metriche</span>
+            </div>
+          </div>
+        </div>
+
+        {/* description panel */}
+        <div className="box solid" style={{ padding:10, gap:10, justifyContent:"flex-start", flex:"0 0 auto" }}>
+          <Logo s={34}/>
+          <div style={{ flex:1, textAlign:"left", display:"flex", flexDirection:"column", gap:6 }}>
+            <div className="tline" style={{ width:"55%", height:9, background:"#cbc6bb" }}/>
+            <TextLines n={2} last="75%"/>
+          </div>
+        </div>
+      </div>
+
+      <div className="note" style={{ top:60, left:"50%", transform:"translateX(-50%)", textAlign:"center" }}>
+        vibe a riquadri · terminale
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Layout 4 · Hero number (stile MARGIN) ---------- */
+function L4() {
+  return (
+    <div className="wf">
+      <div className="frame-pad" style={{ gap:0, justifyContent:"space-between" }}>
+        <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between" }}>
+          <div className="ticker" style={{ fontSize:34 }}>NVDA</div>
+          <Logo s={30}/>
+        </div>
+
+        {/* hero number with line cutting through */}
+        <div style={{ position:"relative", textAlign:"center", margin:"4px 0" }}>
+          <div className="big-num" style={{ fontSize:80, lineHeight:.86, letterSpacing:"-.04em" }}>
+            +4.<br/>54%
+          </div>
+          <ThroughLine style={{ top:"28%", height:"50%" }}/>
+        </div>
+
+        <div className="legend" style={{ textAlign:"center", marginTop:-6 }}>il numero domina · linea taglia come nel logo</div>
+
+        <div style={{ display:"flex", gap:8, alignItems:"stretch", marginTop:8 }}>
+          <div className="box" style={{ flex:1, padding:6 }}><Candles h={54}/></div>
+          <div className="box solid" style={{ width:84, flexDirection:"column", fontSize:10 }}>
+            <span className="lbl">$ prezzo</span>
+          </div>
+        </div>
+
+        <div className="box solid" style={{ padding:10, gap:9, justifyContent:"flex-start", marginTop:8 }}>
+          <Logo s={30}/>
+          <div style={{ flex:1, textAlign:"left", display:"flex", flexDirection:"column", gap:6 }}>
+            <div className="tline" style={{ width:"50%", height:9, background:"#cbc6bb" }}/>
+            <TextLines n={2} last="70%"/>
+          </div>
+        </div>
+      </div>
+
+      <div className="note green" style={{ top:150, right:4, textAlign:"right" }}>
+        gigante!<br/>riempie 45%
+      </div>
+    </div>
+  );
+}
+
+/* ---------- canvas ---------- */
+const W = 300, H = 533; // 9:16
+
+function App() {
+  return (
+    <DesignCanvas>
+      <DCSection id="reels" title="Reel Finanza · 9:16" subtitle="4 strutture diverse — scegli la base, poi costruiamo il reel animato (15s, candele, numero verde che sale)">
+        <DCArtboard id="l1" label="1 · Stack classico" width={W} height={H}><L1/></DCArtboard>
+        <DCArtboard id="l2" label="2 · Grafico full-bleed" width={W} height={H}><L2/></DCArtboard>
+        <DCArtboard id="l3" label="3 · Terminal / griglia" width={W} height={H}><L3/></DCArtboard>
+        <DCArtboard id="l4" label="4 · Hero number (MARGIN)" width={W} height={H}><L4/></DCArtboard>
+      </DCSection>
+    </DesignCanvas>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
